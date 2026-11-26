@@ -1,0 +1,26 @@
+[
+    {
+        "id": "B001",
+        "operator": "SupplierB",
+        "destination": "France",
+        "internet_mb": 10000,
+        "duration": 30,
+        "cost": 12.99
+    },
+    {
+        "id": "B002",
+        "operator": "SupplierB",
+        "destination": "Germany",
+        "internet_mb": 20000,
+        "duration": 15,
+        "cost": 19.99
+    },
+    {
+        "id": "B003",
+        "operator": "SupplierB",
+        "destination": "Tunisia",
+        "internet_mb": 5000,
+        "duration": 7,
+        "cost": 8.99
+    }
+]
