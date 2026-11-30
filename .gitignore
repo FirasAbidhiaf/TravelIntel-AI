@@ -13,3 +13,5 @@ __pycache__/
 # Application logs
 logs/
 *.log
+
+data/raw/

@@ -3,25 +3,42 @@ from pathlib import Path
 from .suppliers.csv_supplier import CSVSupplier
 from .suppliers.json_supplier import JSONSupplier
 from .suppliers.manager import SupplierManager
+from .storage.raw_storage import RawStorage
 from .pipeline import process_offers
+
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 
 
 def main():
 
+    raw_storage = RawStorage(
+        PROJECT_DIR / "data" / "raw"
+    )
+
     suppliers = [
         CSVSupplier(
-            PROJECT_DIR / "data" / "supplier_offers.csv"
+            PROJECT_DIR / "data" / "supplier_offers.csv",
+            raw_storage,
+            "supplier_a"
         ),
         JSONSupplier(
-            PROJECT_DIR / "data" / "supplier_b_offers.json"
+            PROJECT_DIR / "data" / "supplier_b_offers.json",
+            raw_storage,
+            "supplier_b"
         )
     ]
 
     manager = SupplierManager(suppliers)
 
     offers = manager.collect_all_offers()
+
+    failures = manager.get_failures()
+
+    print(f"Failed suppliers: {len(failures)}")
+
+    for failure in failures:
+        print(failure)
 
     valid, rejected = process_offers(offers)
 
