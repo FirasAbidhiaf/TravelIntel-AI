@@ -4,6 +4,7 @@ from .suppliers.csv_supplier import CSVSupplier
 from .suppliers.json_supplier import JSONSupplier
 from .suppliers.manager import SupplierManager
 from .storage.raw_storage import RawStorage
+from .storage.quarantine_storage import QuarantineStorage
 from .pipeline import process_offers
 
 
@@ -14,6 +15,10 @@ def main():
 
     raw_storage = RawStorage(
         PROJECT_DIR / "data" / "raw"
+    )
+
+    quarantine_storage = QuarantineStorage(
+        PROJECT_DIR / "data" / "quarantine"
     )
 
     suppliers = [
@@ -42,9 +47,14 @@ def main():
 
     valid, rejected = process_offers(offers)
 
+    quarantine_path = quarantine_storage.save(rejected)
+
     print(f"Total collected: {len(offers)}")
     print(f"Valid offers: {len(valid)}")
     print(f"Rejected offers: {len(rejected)}")
+
+    if quarantine_path is not None:
+        print(f"Quarantine saved to: {quarantine_path}")
 
     print("\n--- VALID OFFERS ---")
 
