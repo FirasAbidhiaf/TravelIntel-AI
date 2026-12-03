@@ -9,6 +9,7 @@ logger = logging.getLogger(__name__)
 class SupplierManager:
 
     def __init__(self, suppliers: list[SupplierAdapter]):
+
         self.suppliers = suppliers
         self.failures = []
 
@@ -29,7 +30,15 @@ class SupplierManager:
 
                 offers = supplier.fetch_offers()
 
-                all_offers.extend(offers)
+                identified_offers = [
+                    {
+                        **offer,
+                        "supplier_id": supplier_name
+                    }
+                    for offer in offers
+                ]
+
+                all_offers.extend(identified_offers)
 
                 logger.info(
                     f"{supplier_name}: "
@@ -51,4 +60,5 @@ class SupplierManager:
         return all_offers
 
     def get_failures(self) -> list[dict]:
+
         return self.failures.copy()

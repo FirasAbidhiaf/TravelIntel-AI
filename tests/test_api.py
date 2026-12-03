@@ -21,14 +21,16 @@ def client(monkeypatch):
     # Create the test table.
     with test_engine.begin() as connection:
         connection.execute(text("""
-            CREATE TABLE offers (
-                offer_id VARCHAR(50) PRIMARY KEY,
-                provider VARCHAR(100) NOT NULL,
-                country VARCHAR(100) NOT NULL,
-                data_gb FLOAT NOT NULL,
-                validity_days INTEGER NOT NULL,
-                price_eur NUMERIC(10, 2) NOT NULL
-            )
+   CREATE TABLE offers (
+    supplier_id VARCHAR(100) NOT NULL DEFAULT 'legacy',
+    offer_id VARCHAR(50) NOT NULL,
+    provider VARCHAR(100) NOT NULL,
+    country VARCHAR(100) NOT NULL,
+    data_gb FLOAT NOT NULL,
+    validity_days INTEGER NOT NULL,
+    price_eur NUMERIC(10, 2) NOT NULL,
+    PRIMARY KEY (supplier_id, offer_id)
+)
         """))
 
         # Insert sample offers.

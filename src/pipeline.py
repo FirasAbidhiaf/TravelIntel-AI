@@ -115,7 +115,9 @@ def write_csv(file_path, rows, fieldnames):
 # 5. Run the data pipeline
 # --------------------------------------------------
 
-def process_offers(offers: list[dict]) -> tuple[list[dict], list[dict]]:
+def process_offers(
+    offers: list[dict]
+) -> tuple[list[dict], list[dict]]:
 
     valid_offers = []
     rejected_offers = []
@@ -129,28 +131,35 @@ def process_offers(offers: list[dict]) -> tuple[list[dict], list[dict]]:
 
         errors = validate_offer(row)
 
+        supplier_id = str(
+            row.get("supplier_id") or "legacy"
+        ).strip().lower()
+
         offer_id = str(
             row.get("offer_id") or ""
         ).strip().lower()
 
-        if offer_id and offer_id in seen_ids:
-            errors.append("Duplicate offer_id")
+        identity_key = (supplier_id, offer_id)
 
-        if offer_id:
-            seen_ids.add(offer_id)
+        if offer_id and identity_key in seen_ids:
+            errors.append("Duplicate offer_id")
 
         if errors:
             row["errors"] = "; ".join(errors)
             rejected_offers.append(row)
             continue
 
-        duplicate_key = create_duplicate_key(row)
+        duplicate_key = (
+            supplier_id,
+            *create_duplicate_key(row)
+        )
 
         if duplicate_key in seen_offers:
             row["errors"] = "Duplicate commercial offer"
             rejected_offers.append(row)
             continue
 
+        seen_ids.add(identity_key)
         seen_offers.add(duplicate_key)
 
         valid_offers.append(row)

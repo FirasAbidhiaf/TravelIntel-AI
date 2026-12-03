@@ -5,6 +5,7 @@ from .suppliers.json_supplier import JSONSupplier
 from .suppliers.manager import SupplierManager
 from .storage.raw_storage import RawStorage
 from .storage.quarantine_storage import QuarantineStorage
+from .storage.database_loader import DatabaseLoader
 from .pipeline import process_offers
 
 
@@ -45,9 +46,17 @@ def main():
     for failure in failures:
         print(failure)
 
+    if len(failures) == len(suppliers):
+        raise RuntimeError("All supplier collections failed")
+
     valid, rejected = process_offers(offers)
 
     quarantine_path = quarantine_storage.save(rejected)
+    database_loader = DatabaseLoader()
+
+    loaded_count = database_loader.load(valid)
+
+    print(f"Database offers processed: {loaded_count}")
 
     print(f"Total collected: {len(offers)}")
     print(f"Valid offers: {len(valid)}")
