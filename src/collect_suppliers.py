@@ -12,7 +12,7 @@ from .pipeline import process_offers
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 
 
-def main():
+def run_multi_supplier_pipeline() -> dict:
 
     raw_storage = RawStorage(
         PROJECT_DIR / "data" / "raw"
@@ -75,6 +75,19 @@ def main():
     for offer in rejected:
         print(offer)
 
-
+    return {
+        "status": "partial_success" if failures else "success",
+        "total_suppliers": len(suppliers),
+        "failed_suppliers": len(failures),
+        "total_collected": len(offers),
+        "valid_offers": len(valid),
+        "rejected_offers": len(rejected),
+        "database_offers_processed": loaded_count,
+        "supplier_failures": failures,
+        "quarantine_path": str(quarantine_path) if quarantine_path else None
+    }
 if __name__ == "__main__":
-    main()
+    result = run_multi_supplier_pipeline()
+
+    print("\n--- EXECUTION SUMMARY ---")
+    print(result)

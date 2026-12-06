@@ -1,0 +1,145 @@
+{
+  "name": "TravelIntel - Multi-Supplier Ingestion V2",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -320,
+        0
+      ],
+      "id": "2f589082-a4c8-4fa4-9dd4-04b39ee56fed",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -320,
+        192
+      ],
+      "id": "dc7f2144-8eae-4852-ac4f-c94c20dc2366",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/imports/multi-supplier",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -96,
+        96
+      ],
+      "id": "bcb7eca5-a635-4fa6-ad43-ec3cc3047a3f",
+      "name": "Trigger V2 ETL",
+      "executeOnce": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "2DZypw4ktcroszJ2",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "5ce9bf60-2d7b-4085-a68d-1c2d9be45355",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "success",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        128,
+        96
+      ],
+      "id": "f160de8b-f8c3-4d95-a2aa-91546b18a180",
+      "name": "Check Pipeline Status"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Trigger V2 ETL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Trigger V2 ETL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger V2 ETL": {
+      "main": [
+        [
+          {
+            "node": "Check Pipeline Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "M64B0Lc9rbKWY1y1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "dc06f65c-3039-45aa-8ce2-f977e4173351",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "fab4483b9b8f30b7a23e943951e27653791483c3c537d6837a70860891102147"
+  },
+  "nodeGroups": [],
+  "id": "shRdBUf2iQ3NwRGi",
+  "tags": []
+}

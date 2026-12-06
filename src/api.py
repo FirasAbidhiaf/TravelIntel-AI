@@ -15,6 +15,7 @@ from src.pipeline import run_pipeline
 from src.import_offers import import_offers
 from src.recommender import recommend_offers
 from src.storage.database_loader import DatabaseLoader
+from src.collect_suppliers import run_multi_supplier_pipeline
 
 
 # 1. FASTAPI APPLICATION
@@ -324,3 +325,23 @@ def import_supplier_offers(
         "status": "success",
         "processed_offers": processed_count,
     }
+
+
+@app.post("/imports/multi-supplier")
+def trigger_multi_supplier_import(
+    x_api_key: Annotated[str | None, Header()] = None
+):
+    verify_import_api_key(x_api_key)
+
+    try:
+        result = run_multi_supplier_pipeline()
+
+        return result
+
+    except (OSError, ValueError, RuntimeError, SQLAlchemyError) as error:
+        logger.exception("Multi-supplier pipeline failed")
+
+        raise HTTPException(
+            status_code=500,
+            detail="Multi-supplier pipeline failed."
+        ) from error
