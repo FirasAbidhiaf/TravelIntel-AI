@@ -1,11 +1,12 @@
-
 import pytest
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.pool import StaticPool
+from sqlalchemy.exc import SQLAlchemyError
 
 import src.api as api_module
+from src.storage.database_loader import DatabaseLoader
 
 
 TEST_API_KEY = "test-secret-key-only"
@@ -13,7 +14,7 @@ TEST_API_KEY = "test-secret-key-only"
 
 @pytest.fixture
 def ingestion_client(monkeypatch):
-    # Use an isolated, in-memory SQLite database.
+    # Isolated in-memory test database
     test_engine = create_engine(
         "sqlite+pysqlite://",
         connect_args={"check_same_thread": False},
@@ -21,23 +22,35 @@ def ingestion_client(monkeypatch):
     )
 
     with test_engine.begin() as connection:
+
         connection.execute(text("""
-           CREATE TABLE offers (
-    supplier_id VARCHAR(100) NOT NULL DEFAULT 'legacy',
-    offer_id VARCHAR(50) NOT NULL,
-    provider VARCHAR(100) NOT NULL,
-    country VARCHAR(100) NOT NULL,
-    data_gb FLOAT NOT NULL,
-    validity_days INTEGER NOT NULL,
-    price_eur NUMERIC(10, 2) NOT NULL,
-    PRIMARY KEY (supplier_id, offer_id)
-)
+            CREATE TABLE offers (
+                supplier_id VARCHAR(100) NOT NULL DEFAULT 'legacy',
+                offer_id VARCHAR(50) NOT NULL,
+                provider VARCHAR(100) NOT NULL,
+                country VARCHAR(100) NOT NULL,
+                data_gb FLOAT NOT NULL,
+                validity_days INTEGER NOT NULL,
+                price_eur NUMERIC(10, 2) NOT NULL,
+                PRIMARY KEY (supplier_id, offer_id)
+            )
         """))
 
-    # Replace the production database engine.
-    monkeypatch.setattr(api_module, "engine", test_engine)
+        connection.execute(text("""
+            CREATE TABLE offer_history (
+                history_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                supplier_id VARCHAR(100) NOT NULL,
+                offer_id VARCHAR(50) NOT NULL,
+                provider VARCHAR(100) NOT NULL,
+                country VARCHAR(100) NOT NULL,
+                data_gb FLOAT NOT NULL,
+                validity_days INTEGER NOT NULL,
+                price_eur NUMERIC(10, 2) NOT NULL,
+                observed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """))
 
-    # Set a safe test-only API key.
+    monkeypatch.setattr(api_module, "engine", test_engine)
     monkeypatch.setenv("IMPORT_API_KEY", TEST_API_KEY)
 
     with TestClient(api_module.app) as client:
@@ -154,10 +167,7 @@ def test_upsert_updates_existing_offer(
         "price_eur": 9.99,
     }
 
-    second_response = send_import(
-        client,
-        [updated_offer],
-    )
+    second_response = send_import(client, [updated_offer])
     assert second_response.status_code == 200
 
     with engine.connect() as connection:
@@ -198,3 +208,99 @@ def test_multiple_offers_imported(
         ).scalar_one()
 
     assert count == 2
+
+
+# Historical storage tests
+
+
+def test_import_creates_historical_observation(
+    ingestion_client, sample_offer
+):
+    client, engine = ingestion_client
+
+    response = send_import(client, [sample_offer])
+
+    assert response.status_code == 200
+
+    with engine.connect() as connection:
+        row = connection.execute(text("""
+            SELECT offer_id, price_eur, observed_at
+            FROM offer_history
+        """)).one()
+
+    assert row[0] == "TEST001"
+    assert float(row[1]) == pytest.approx(14.99)
+    assert row[2] is not None
+
+
+def test_price_history_preserves_previous_values(
+    ingestion_client, sample_offer
+):
+    client, engine = ingestion_client
+
+    first_response = send_import(client, [sample_offer])
+    assert first_response.status_code == 200
+
+    updated_offer = {
+        **sample_offer,
+        "price_eur": 9.99,
+    }
+
+    second_response = send_import(client, [updated_offer])
+    assert second_response.status_code == 200
+
+    with engine.connect() as connection:
+        prices = connection.execute(text("""
+            SELECT price_eur
+            FROM offer_history
+            WHERE offer_id = 'TEST001'
+            ORDER BY history_id
+        """)).scalars().all()
+
+    assert len(prices) == 2
+    assert float(prices[0]) == pytest.approx(14.99)
+    assert float(prices[1]) == pytest.approx(9.99)
+
+
+def test_repeated_ingestion_preserves_current_identity(
+    ingestion_client, sample_offer
+):
+    client, engine = ingestion_client
+
+    for _ in range(3):
+        response = send_import(client, [sample_offer])
+        assert response.status_code == 200
+
+    with engine.connect() as connection:
+        current_count = connection.execute(
+            text("SELECT COUNT(*) FROM offers")
+        ).scalar_one()
+
+        history_count = connection.execute(
+            text("SELECT COUNT(*) FROM offer_history")
+        ).scalar_one()
+
+    assert current_count == 1
+    assert history_count == 3
+
+
+def test_history_failure_rolls_back_current_offer(
+    ingestion_client, sample_offer
+):
+    _, engine = ingestion_client
+
+    # Simulate unavailable historical storage
+    with engine.begin() as connection:
+        connection.execute(text("DROP TABLE offer_history"))
+
+    loader = DatabaseLoader(db_engine=engine)
+
+    with pytest.raises(SQLAlchemyError):
+        loader.load([sample_offer])
+
+    with engine.connect() as connection:
+        current_count = connection.execute(
+            text("SELECT COUNT(*) FROM offers")
+        ).scalar_one()
+
+    assert current_count == 0
